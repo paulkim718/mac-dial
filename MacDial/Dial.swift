@@ -12,6 +12,48 @@ extension NSString {
     }
 }
 
+/// Counts HID input reports to show the real-world report rate.
+final class ReportStats
+{
+    private let lock = NSLock()
+    private var windowStart = ProcessInfo.processInfo.systemUptime
+    private var windowCount = 0
+    private var lastReport: TimeInterval = 0
+    private(set) var reportsPerSecond: Double = 0
+    private(set) var peakReportsPerSecond: Double = 0
+    private(set) var shortestIntervalMs: Double = .infinity
+    
+    func record() {
+        lock.lock(); defer { lock.unlock() }
+        let now = ProcessInfo.processInfo.systemUptime
+        if lastReport > 0 {
+            let interval = (now - lastReport) * 1000
+            if interval > 0.05 { shortestIntervalMs = min(shortestIntervalMs, interval) }
+        }
+        lastReport = now
+        windowCount += 1
+        let elapsed = now - windowStart
+        if elapsed >= 0.5 {
+            reportsPerSecond = Double(windowCount) / elapsed
+            peakReportsPerSecond = max(peakReportsPerSecond, reportsPerSecond)
+            windowCount = 0
+            windowStart = now
+        }
+    }
+    
+    /// Current rate, decaying to 0 when the dial is idle.
+    var currentRate: Double {
+        lock.lock(); defer { lock.unlock() }
+        return ProcessInfo.processInfo.systemUptime - lastReport > 1.0 ? 0 : reportsPerSecond
+    }
+    
+    func reset() {
+        lock.lock(); defer { lock.unlock() }
+        peakReportsPerSecond = 0
+        shortestIntervalMs = .infinity
+    }
+}
+
 class Dial
 {
     enum ButtonState {
@@ -52,6 +94,9 @@ class Dial
         var scrollDirection = 1
         
         var haptics = false
+        
+        /// Measures how fast input reports actually arrive from the dial.
+        let stats = ReportStats()
         
         init() {
             
@@ -142,15 +187,13 @@ class Dial
                 
                 let buttonState = bytes[1]&1 == 1 ? ButtonState.pressed : .released
                 
-                let rotation = { () -> Rotation? in
-                    switch bytes[2] {
-                        case 1:
-                            return .Clockwise(1)
-                        case 0xff:
-                            return .CounterClockwise(1)
-                        default:
-                            return nil
-                }}()
+                // Bytes 2-3 are a signed 16-bit little-endian rotation delta.
+                // The original code only accepted exactly +1 / -1, so when the dial
+                // batched several steps into one report (fast spins) they were dropped.
+                let delta = Int(Int16(bitPattern: UInt16(bytes[2]) | (UInt16(bytes[3]) << 8)))
+                let rotation: Rotation? = delta > 0 ? .Clockwise(delta)
+                                        : delta < 0 ? .CounterClockwise(-delta)
+                                        : nil
                 
                 return .dial(buttonState, rotation)
             default:
@@ -174,8 +217,12 @@ class Dial
             
             let array = UnsafeMutableBufferPointer(start: readBuffer.pointer, count: Int(readBytes))
             
+            stats.record()
+            
+            #if DEBUG_HID
             let dataStr = array.map({ String(format:"%02X", $0)}).joined(separator: " ")
             print("Read data from device: \(dataStr)")
+            #endif
             
             return parse(bytes: array)
         }

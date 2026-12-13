@@ -17,6 +17,7 @@ enum ScrollDirection: String {
 enum Mode: String {
     case scrolling = "scrolling"
     case playback = "playback"
+    case lightroom = "lightroom"
 }
 
 enum HapticsMode: String {
@@ -78,6 +79,8 @@ extension NSMenu {
         self.addItem(items.separator)
         self.addItem(items.scrollMode)
         self.addItem(items.playbackMode)
+        self.addItem(items.lightroomMode)
+        self.addItem(items.lightroomAcceleration)
         self.addItem(items.separator2)
         
         items.wheelSensitivity.submenu = NSMenu.init()
@@ -99,6 +102,9 @@ extension NSMenu {
         self.addItem(items.hapticsMode)
         
         self.addItem(items.separator3)
+        self.addItem(items.inputRate)
+        self.addItem(items.resetInputRate)
+        self.addItem(items.separator4)
         self.addItem(items.quit)
     }
 }
@@ -117,6 +123,8 @@ class StatusBarController
         let separator = NSMenuItem.separator()
         let scrollMode = ControllerOptionItem.init(title: "Scroll mode", mode: .scrolling, controller: ScrollController())
         let playbackMode = ControllerOptionItem.init(title: "Playback mode", mode: .playback, controller: PlaybackController())
+        let lightroomMode = ControllerOptionItem.init(title: "Lightroom mode", mode: .lightroom, controller: LightroomController())
+        let lightroomAcceleration = NSMenuItem.init(title: "    Fast spin = large steps")
         let separator2 = NSMenuItem.separator()
         let wheelSensitivity = NSMenuItem.init(title: "Wheel Sensitivity")
         let wheelSensitivityOptions = [
@@ -136,6 +144,9 @@ class StatusBarController
             MenuOptionItem<HapticsMode>.init(title: "Enabled", option: .enabled)
         ]
         let separator3 = NSMenuItem.separator()
+        let inputRate = NSMenuItem.init(title: "Input rate: –")
+        let resetInputRate = NSMenuItem.init(title: "Reset peak input rate")
+        let separator4 = NSMenuItem.separator()
         let quit = NSMenuItem.init(title: "Quit")
     }
     
@@ -148,6 +159,8 @@ class StatusBarController
                 return .scrolling
             case .some("playback"):
                 return .playback
+            case .some("lightroom"):
+                return .lightroom
             default:
                 return .scrolling
             }
@@ -160,6 +173,8 @@ class StatusBarController
                 UserDefaults.standard.setValue("playback", forKey: "mode")
             case .scrolling:
                 UserDefaults.standard.setValue("scroll", forKey: "mode")
+            case .lightroom:
+                UserDefaults.standard.setValue("lightroom", forKey: "mode")
             }
         }
     }
@@ -173,6 +188,8 @@ class StatusBarController
                 return menuItems.playbackMode.controller
             case .scrolling:
                 return menuItems.scrollMode.controller
+            case .lightroom:
+                return menuItems.lightroomMode.controller
             }
         }
     }
@@ -282,6 +299,20 @@ class StatusBarController
         menuItems.playbackMode.action = #selector(setMode(sender:))
         menuItems.playbackMode.selected = currentMode == .playback;
         
+        menuItems.lightroomMode.target = self
+        menuItems.lightroomMode.action = #selector(setMode(sender:))
+        menuItems.lightroomMode.selected = currentMode == .lightroom;
+        
+        menuItems.lightroomAcceleration.target = self
+        menuItems.lightroomAcceleration.action = #selector(toggleLightroomAcceleration(sender:))
+        lightroomController.accelerationEnabled = UserDefaults.standard.object(forKey: "lightroomAcceleration") as? Bool ?? true
+        menuItems.lightroomAcceleration.state = lightroomController.accelerationEnabled ? .on : .off
+        menuItems.lightroomAcceleration.isHidden = currentMode != .lightroom
+        
+        menuItems.inputRate.isEnabled = false
+        menuItems.resetInputRate.target = self
+        menuItems.resetInputRate.action = #selector(resetInputRate(sender:))
+        
         for option in menuItems.wheelSensitivityOptions {
             option.target = self
             option.action = #selector(setSensitivity(sender:))
@@ -317,6 +348,7 @@ class StatusBarController
         
         Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self]_ in
             self?.updateConnectionStatus()
+            self?.updateInputRate()
         }
         
         dial.onButtonStateChanged = { [unowned self] state in
@@ -345,6 +377,29 @@ class StatusBarController
         }
     }
     
+    private var lightroomController: LightroomController {
+        return menuItems.lightroomMode.controller as! LightroomController
+    }
+    
+    private func updateInputRate() {
+        let stats = dial.device.stats
+        let current = Int(stats.currentRate.rounded())
+        let peak = Int(stats.peakReportsPerSecond.rounded())
+        let fastest = stats.shortestIntervalMs.isFinite ? String(format: ", min gap %.1f ms", stats.shortestIntervalMs) : ""
+        menuItems.inputRate.title = "Input rate: \(current)/s (peak \(peak)/s\(fastest))"
+    }
+    
+    @objc func resetInputRate(sender: AnyObject) {
+        dial.device.stats.reset()
+        updateInputRate()
+    }
+    
+    @objc func toggleLightroomAcceleration(sender: AnyObject) {
+        lightroomController.accelerationEnabled.toggle()
+        menuItems.lightroomAcceleration.state = lightroomController.accelerationEnabled ? .on : .off
+        UserDefaults.standard.setValue(lightroomController.accelerationEnabled, forKey: "lightroomAcceleration")
+    }
+    
     private func updateIcon() {
         
         if let button = statusItem.button {
@@ -353,6 +408,13 @@ class StatusBarController
             }
             else if (menuItems.playbackMode.state == .on) {
                 button.image = #imageLiteral(resourceName: "icon-playback")
+            }
+            else if (menuItems.lightroomMode.state == .on) {
+                if #available(macOS 11.0, *) {
+                    button.image = NSImage(systemSymbolName: "slider.horizontal.3", accessibilityDescription: "Lightroom mode")
+                } else {
+                    button.image = #imageLiteral(resourceName: "icon-scroll")
+                }
             }
             
             button.image?.size = NSSize(width: 18, height: 18)
@@ -371,6 +433,8 @@ class StatusBarController
         
         menuItems.playbackMode.state = item == menuItems.playbackMode ? .on : .off
         menuItems.scrollMode.state = item == menuItems.scrollMode ? .on : .off
+        menuItems.lightroomMode.state = item == menuItems.lightroomMode ? .on : .off
+        menuItems.lightroomAcceleration.isHidden = item != menuItems.lightroomMode
         
         currentMode = item.option
         
