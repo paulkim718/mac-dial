@@ -277,7 +277,7 @@ class StatusBarController
         self.dial = dial
         self.menu = NSMenu.init()
         
-        statusBar = NSStatusBar.init()
+        statusBar = NSStatusBar.system
         statusItem = statusBar.statusItem(withLength: NSStatusItem.variableLength)
         
         menu.minimumWidth = 260
@@ -432,6 +432,10 @@ class StatusBarController
             }
             
             button.image?.size = NSSize(width: 18, height: 18)
+            button.image?.isTemplate = true   // adapts to light/dark menu bar
+            
+            // Never leave the menu bar item invisible if an image fails to load.
+            button.title = button.image == nil ? "Dial" : ""
             
             button.imagePosition = .imageLeft
         }
