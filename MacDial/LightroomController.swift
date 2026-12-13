@@ -5,12 +5,11 @@ import Carbon
 
 /// Drives Lightroom's edit sliders with the Surface Dial.
 ///
-/// Works in both Lightroom (the cloud/App Store version) and Lightroom Classic, using the
-/// behaviour both share: with the pointer hovering over a slider, Up/Down arrow nudges it
-/// (Shift = bigger steps, Option = smaller steps).
+/// Each dial step sends Option + Up/Down arrow to Lightroom (Lightroom cloud/App Store
+/// version or Lightroom Classic) for the slider under the pointer.
 ///
 /// Dial mapping:
-///   Turn               -> nudge the slider under the pointer (Up / Down arrow)
+///   Turn               -> Option + Up / Down arrow (plain arrow if "Option + arrow" is off)
 ///   Turn fast          -> bigger steps (Shift + arrow), if "Fast spin = large steps" is on
 ///   Hold + turn        -> move the pointer to the slider above / below
 ///   Click (no turn)    -> toggle Before/After view (\)
@@ -22,8 +21,8 @@ class LightroomController: Controller
     /// Coarse (Shift) steps when the dial is spun quickly.
     var accelerationEnabled = true
 
-    /// Fine (Option) steps for every normal turn.
-    var fineSteps = false
+    /// Hold Option with every arrow press (on by default).
+    var fineSteps = true
 
     /// Vertical distance between two sliders in Lightroom's edit panel, in points.
     /// Override with: defaults write com.andreasjhkarlsson.MacDial lightroomRowSpacing 22

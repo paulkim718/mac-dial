@@ -37,9 +37,9 @@ Works with both **Lightroom** (cloud / App Store) and **Lightroom Classic**. Sel
 
 | Dial action | Sent to Lightroom | Effect |
 |---|---|---|
-| Turn | Up / Down arrow | Nudge the slider under the pointer |
+| Turn | Option + Up / Down arrow | Nudge the slider under the pointer |
 | Turn fast (if "Fast spin = large steps" is on) | Shift + arrow | Bigger steps |
-| Turn with "Fine steps" on | Option + arrow | Smaller steps |
+| Turn with "Option + arrow" off | Up / Down arrow | Plain arrow keys |
 | Hold + turn | moves the pointer | Hop to the slider above / below |
 | Click | `\` | Toggle Before/After |
 

@@ -126,7 +126,7 @@ class StatusBarController
         let playbackMode = ControllerOptionItem.init(title: "Playback mode", mode: .playback, controller: PlaybackController())
         let lightroomMode = ControllerOptionItem.init(title: "Lightroom mode", mode: .lightroom, controller: LightroomController())
         let lightroomAcceleration = NSMenuItem.init(title: "    Fast spin = large steps")
-        let lightroomFine = NSMenuItem.init(title: "    Fine steps")
+        let lightroomFine = NSMenuItem.init(title: "    Option + arrow")
         let separator2 = NSMenuItem.separator()
         let wheelSensitivity = NSMenuItem.init(title: "Wheel Sensitivity")
         let wheelSensitivityOptions = [
@@ -313,7 +313,7 @@ class StatusBarController
         
         menuItems.lightroomFine.target = self
         menuItems.lightroomFine.action = #selector(toggleLightroomFine(sender:))
-        lightroomController.fineSteps = UserDefaults.standard.bool(forKey: "lightroomFine")
+        lightroomController.fineSteps = UserDefaults.standard.object(forKey: "lightroomFine") as? Bool ?? true
         menuItems.lightroomFine.state = lightroomController.fineSteps ? .on : .off
         menuItems.lightroomFine.isHidden = currentMode != .lightroom
         
