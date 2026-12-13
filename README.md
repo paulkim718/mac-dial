@@ -26,6 +26,11 @@ If you want to app to run at startup you will need to add it yourself to the "lo
 * Change input mode using the dial itself
 * ~~Smarter device discovery (currently tries to open the dial every 50 ms)~~
 
+## Building (this fork)
+
+No cmake or submodules needed: hidapi's macOS source is included in `MacDial/hidapi/` and compiled into the app.
+Open `MacDial.xcodeproj` in Xcode and press Cmd+B (or run `./build.sh`). The app is ad-hoc signed ("Sign to Run Locally"), so no Apple developer team is required. Minimum macOS: 13.0.
+
 ## Lightroom mode (this fork)
 
 Select **Lightroom mode** from the menu bar icon. While Adobe Lightroom Classic is the frontmost app, in the Develop module:
