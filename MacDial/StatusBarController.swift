@@ -81,6 +81,7 @@ extension NSMenu {
         self.addItem(items.playbackMode)
         self.addItem(items.lightroomMode)
         self.addItem(items.lightroomAcceleration)
+        self.addItem(items.lightroomFine)
         self.addItem(items.separator2)
         
         items.wheelSensitivity.submenu = NSMenu.init()
@@ -125,6 +126,7 @@ class StatusBarController
         let playbackMode = ControllerOptionItem.init(title: "Playback mode", mode: .playback, controller: PlaybackController())
         let lightroomMode = ControllerOptionItem.init(title: "Lightroom mode", mode: .lightroom, controller: LightroomController())
         let lightroomAcceleration = NSMenuItem.init(title: "    Fast spin = large steps")
+        let lightroomFine = NSMenuItem.init(title: "    Fine steps")
         let separator2 = NSMenuItem.separator()
         let wheelSensitivity = NSMenuItem.init(title: "Wheel Sensitivity")
         let wheelSensitivityOptions = [
@@ -309,6 +311,12 @@ class StatusBarController
         menuItems.lightroomAcceleration.state = lightroomController.accelerationEnabled ? .on : .off
         menuItems.lightroomAcceleration.isHidden = currentMode != .lightroom
         
+        menuItems.lightroomFine.target = self
+        menuItems.lightroomFine.action = #selector(toggleLightroomFine(sender:))
+        lightroomController.fineSteps = UserDefaults.standard.bool(forKey: "lightroomFine")
+        menuItems.lightroomFine.state = lightroomController.fineSteps ? .on : .off
+        menuItems.lightroomFine.isHidden = currentMode != .lightroom
+        
         menuItems.inputRate.isEnabled = false
         menuItems.resetInputRate.target = self
         menuItems.resetInputRate.action = #selector(resetInputRate(sender:))
@@ -394,6 +402,12 @@ class StatusBarController
         updateInputRate()
     }
     
+    @objc func toggleLightroomFine(sender: AnyObject) {
+        lightroomController.fineSteps.toggle()
+        menuItems.lightroomFine.state = lightroomController.fineSteps ? .on : .off
+        UserDefaults.standard.setValue(lightroomController.fineSteps, forKey: "lightroomFine")
+    }
+    
     @objc func toggleLightroomAcceleration(sender: AnyObject) {
         lightroomController.accelerationEnabled.toggle()
         menuItems.lightroomAcceleration.state = lightroomController.accelerationEnabled ? .on : .off
@@ -435,6 +449,7 @@ class StatusBarController
         menuItems.scrollMode.state = item == menuItems.scrollMode ? .on : .off
         menuItems.lightroomMode.state = item == menuItems.lightroomMode ? .on : .off
         menuItems.lightroomAcceleration.isHidden = item != menuItems.lightroomMode
+        menuItems.lightroomFine.isHidden = item != menuItems.lightroomMode
         
         currentMode = item.option
         

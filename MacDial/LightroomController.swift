@@ -3,25 +3,34 @@ import Foundation
 import AppKit
 import Carbon
 
-/// Drives Lightroom Classic's Develop sliders with the Surface Dial.
+/// Drives Lightroom's edit sliders with the Surface Dial.
 ///
-/// Lightroom Classic has built-in keys for this:
-///   `.` / `,`  select next / previous setting in the Basic panel
-///   `+` / `-`  increase / decrease the selected setting
-///   Shift + `+` / `-`  same, in larger increments
+/// Works in both Lightroom (the cloud/App Store version) and Lightroom Classic, using the
+/// behaviour both share: with the pointer hovering over a slider, Up/Down arrow nudges it
+/// (Shift = bigger steps, Option = smaller steps).
 ///
 /// Dial mapping:
-///   Turn               -> adjust the selected setting (+ / -)
-///   Turn fast          -> adjust in large increments (Shift + / -), if acceleration is on
-///   Hold + turn        -> move to the next / previous setting (. / ,)
+///   Turn               -> nudge the slider under the pointer (Up / Down arrow)
+///   Turn fast          -> bigger steps (Shift + arrow), if "Fast spin = large steps" is on
+///   Hold + turn        -> move the pointer to the slider above / below
 ///   Click (no turn)    -> toggle Before/After view (\)
 ///
 /// When Lightroom is not the frontmost app, the dial falls back to normal scrolling,
 /// so you can leave the app in this mode all the time.
 class LightroomController: Controller
 {
-    /// Turn on/off coarse (Shift) increments when the dial is spun quickly.
+    /// Coarse (Shift) steps when the dial is spun quickly.
     var accelerationEnabled = true
+
+    /// Fine (Option) steps for every normal turn.
+    var fineSteps = false
+
+    /// Vertical distance between two sliders in Lightroom's edit panel, in points.
+    /// Override with: defaults write com.andreasjhkarlsson.MacDial lightroomRowSpacing 22
+    var rowSpacing: CGFloat {
+        let v = UserDefaults.standard.double(forKey: "lightroomRowSpacing")
+        return v > 0 ? CGFloat(v) : 38
+    }
 
     /// Steps within `velocityWindow` that count as "spinning fast".
     var fastStepThreshold = 10
@@ -34,13 +43,14 @@ class LightroomController: Controller
     private var recentSteps: [(time: TimeInterval, steps: Int)] = []
 
     private static let lightroomBundlePrefixes = [
-        "com.adobe.LightroomClassic",   // Lightroom Classic (e.g. com.adobe.LightroomClassicCC7)
-        "com.adobe.Lightroom",          // older Lightroom versions
+        "com.adobe.lightroomclassic",   // Lightroom Classic (e.g. com.adobe.LightroomClassicCC7)
+        "com.adobe.mas.lightroom",      // Lightroom from the Mac App Store (com.adobe.mas.lightroomCC)
+        "com.adobe.lightroom",          // Lightroom from Creative Cloud, older versions
     ]
 
     static var lightroomIsFrontmost: Bool {
-        guard let id = NSWorkspace.shared.frontmostApplication?.bundleIdentifier else { return false }
-        return lightroomBundlePrefixes.contains { id.lowercased().hasPrefix($0.lowercased()) }
+        guard let id = NSWorkspace.shared.frontmostApplication?.bundleIdentifier?.lowercased() else { return false }
+        return lightroomBundlePrefixes.contains { id.hasPrefix($0) }
     }
 
     // MARK: Controller
@@ -80,23 +90,31 @@ class LightroomController: Controller
         if steps == 0 { return }
 
         if buttonDown {
-            // Hold + turn: pick a different setting.
+            // Hold + turn: hop the pointer to the next slider (clockwise = down the panel).
             rotatedWhileDown = true
-            let key = steps > 0 ? "." : ","
-            for _ in 0..<min(abs(steps), 3) {   // never skip more than a few settings at once
-                Keys.tap(key)
-            }
+            movePointer(dy: CGFloat(max(-3, min(3, steps))) * rowSpacing)
             return
         }
 
         let large = accelerationEnabled && isSpinningFast(adding: steps)
-        let increase = steps > 0
+        var flags: CGEventFlags = []
+        if large { flags.insert(.maskShift) }
+        else if fineSteps { flags.insert(.maskAlternate) }
+
+        let key = CGKeyCode(steps > 0 ? kVK_UpArrow : kVK_DownArrow)
         for _ in 0..<min(abs(steps), 20) {
-            Keys.tap(increase ? "+" : "-", shift: large)
+            Keys.tap(keyCode: key, flags: flags.union([.maskNumericPad, .maskSecondaryFn]))
         }
     }
 
-    // MARK: Velocity
+    // MARK: Helpers
+
+    private func movePointer(dy: CGFloat) {
+        guard let current = CGEvent(source: nil)?.location else { return }  // top-left origin
+        let target = CGPoint(x: current.x, y: current.y + dy)
+        CGEvent(mouseEventSource: nil, mouseType: .mouseMoved,
+                mouseCursorPosition: target, mouseButton: .left)?.post(tap: .cghidEventTap)
+    }
 
     private func isSpinningFast(adding steps: Int) -> Bool {
         let now = ProcessInfo.processInfo.systemUptime
@@ -127,8 +145,11 @@ enum Keys
 
     static func tap(_ character: String, shift: Bool = false) {
         guard let code = keyCode(for: character) else { return }
+        tap(keyCode: code, flags: shift ? .maskShift : [])
+    }
+
+    static func tap(keyCode code: CGKeyCode, flags: CGEventFlags) {
         let source = CGEventSource(stateID: .privateState)  // ignore physically held modifiers
-        let flags: CGEventFlags = shift ? .maskShift : []
 
         if let down = CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: true) {
             down.flags = flags

@@ -33,17 +33,18 @@ Open `MacDial.xcodeproj` in Xcode and press Cmd+B (or run `./build.sh`). The app
 
 ## Lightroom mode (this fork)
 
-Select **Lightroom mode** from the menu bar icon. While Adobe Lightroom Classic is the frontmost app, in the Develop module:
+Works with both **Lightroom** (cloud / App Store) and **Lightroom Classic**. Select **Lightroom mode** from the menu bar icon, open the Edit panel, and **hover the pointer over a slider**:
 
-| Dial action | Lightroom key | Effect |
+| Dial action | Sent to Lightroom | Effect |
 |---|---|---|
-| Turn | `+` / `-` | Adjust the selected Basic panel setting |
-| Turn fast (if "Fast spin = large steps" is on) | `Shift +` / `Shift -` | Adjust in large increments |
-| Hold + turn | `.` / `,` | Select next / previous Basic panel setting |
-| Click | `\` | Toggle Before/After view |
+| Turn | Up / Down arrow | Nudge the slider under the pointer |
+| Turn fast (if "Fast spin = large steps" is on) | Shift + arrow | Bigger steps |
+| Turn with "Fine steps" on | Option + arrow | Smaller steps |
+| Hold + turn | moves the pointer | Hop to the slider above / below |
+| Click | `\` | Toggle Before/After |
 
 When Lightroom is not frontmost, the dial behaves like Scroll mode, so you can leave Lightroom mode on.
-Tip: click a slider's name in Lightroom (e.g. "Exposure") to make it the selected setting.
-For finer control, set Wheel Sensitivity to High or Extreme.
+If hold + turn hops too far or not far enough, set the slider spacing in points, e.g.
+`defaults write com.andreasjhkarlsson.MacDial lightroomRowSpacing 30`, then restart Mac Dial.
 
 The menu also shows the live **input rate** (HID reports per second, peak, and shortest gap between reports).
